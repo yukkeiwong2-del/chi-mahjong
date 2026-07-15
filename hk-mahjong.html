@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>詩句麻雀 · 湊句奪勝</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root{
+    --felt:#0b6b3a; --felt2:#0a5730; --gold:#f5d76e; --ink:#20303a;
+    --red:#c0392b; --green:#1e824c; --blue:#2c3e9e;
+  }
+  html,body{height:100%;}
+  body{
+    font-family:"PingFang HK","Microsoft JhengHei","Noto Sans HK",sans-serif;
+    background:radial-gradient(circle at 50% 25%, var(--felt), var(--felt2) 65%, #063d21 100%);
+    color:#fff; height:100vh; overflow:hidden; user-select:none;
+  }
+  #app{display:flex; flex-direction:column; height:100vh;}
+  header{
+    display:flex; align-items:center; gap:14px; padding:8px 16px;
+    background:rgba(0,0,0,.32); border-bottom:2px solid var(--gold); flex-wrap:wrap;
+  }
+  header h1{font-size:20px; color:var(--gold); letter-spacing:2px;}
+  .stat{font-size:13px; background:rgba(0,0,0,.35); padding:4px 10px; border-radius:14px;}
+  .stat b{color:var(--gold);}
+  header .spacer{flex:1;}
+  button.btn{
+    font-family:inherit; cursor:pointer; border:none; border-radius:8px;
+    padding:8px 14px; font-size:15px; font-weight:700; color:#222;
+    background:var(--gold); box-shadow:0 2px 0 #b8952f; transition:transform .05s;
+  }
+  button.btn:hover{filter:brightness(1.05);}
+  button.btn:active{transform:translateY(2px); box-shadow:none;}
+  button.btn.ghost{background:rgba(255,255,255,.15); color:#fff; box-shadow:none; border:1px solid rgba(255,255,255,.4);}
+  button.btn.red{background:var(--red); color:#fff; box-shadow:0 2px 0 #7d251b;}
+
+  #table{flex:1; position:relative; display:grid;
+    grid-template-columns: 160px 1fr 160px;
+    grid-template-rows: 96px 1fr 200px;
+    gap:6px; padding:10px; min-height:0;}
+  .seat{display:flex; align-items:center; justify-content:center; position:relative;}
+  .seat .plate{
+    position:absolute; background:rgba(0,0,0,.42); border-radius:10px; padding:5px 10px;
+    font-size:12px; text-align:center; border:1px solid rgba(255,255,255,.15); z-index:3; line-height:1.4;
+  }
+  .seat.active .plate{border-color:var(--gold); box-shadow:0 0 12px var(--gold); color:var(--gold);}
+  .plate .who{font-size:14px; font-weight:800; color:var(--gold);}
+  .plate .prog{font-size:11px; color:#cfe9d6;}
+  #top .plate{ left:8px; top:50%; transform:translateY(-50%); }
+  #left .plate{ top:6px; left:50%; transform:translateX(-50%); }
+  #right .plate{ top:6px; left:50%; transform:translateX(-50%); }
+  #top{grid-column:2; grid-row:1;}
+  #left{grid-column:1; grid-row:2; flex-direction:column;}
+  #right{grid-column:3; grid-row:2; flex-direction:column;}
+  #bottom{grid-column:2; grid-row:3; flex-direction:column; justify-content:flex-end; gap:6px;}
+  #center{grid-column:2; grid-row:2; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; min-height:0;}
+
+  /* ===== 3D mahjong tile ===== */
+  .mahjong{
+    position:relative; border-radius:9px;
+    background:linear-gradient(#3bb26c,#128a48 55%,#0b7a3c);
+    box-shadow:0 8px 12px rgba(0,0,0,.45), 0 2px 0 rgba(0,0,0,.25);
+    display:flex; align-items:flex-start; justify-content:center; flex:0 0 auto;
+    --pad:3px; --base:9px;
+  }
+  .mahjong .mj-face{
+    border-radius:7px;
+    background:linear-gradient(150deg,#fffef9 0%,#f6eed6 68%,#e9dfbe 100%);
+    box-shadow: inset 0 3px 4px #ffffff, inset 0 -6px 7px #d6c89f, 0 1px 0 #b7a879;
+    color:var(--ink); font-weight:800; line-height:1;
+    display:flex; align-items:center; justify-content:center;
+    width:calc(100% - var(--pad)*2);
+    height:calc(100% - var(--pad) - var(--base));
+    margin:var(--pad) var(--pad) var(--base) var(--pad);
+  }
+  .mahjong.big{ width:58px; height:84px; }
+  .mahjong.big .mj-face{ font-size:32px; }
+  .mahjong.sm{ width:42px; height:60px; --base:7px; }
+  .mahjong.sm .mj-face{ font-size:22px; }
+  .mahjong.xs{ width:28px; height:39px; --pad:2px; --base:5px; }
+  .mahjong.xs .mj-face{ font-size:14px; }
+  .mahjong.tiny{ width:22px; height:31px; --pad:2px; --base:4px; }
+  .mahjong.tiny .mj-face{ font-size:12px; }
+
+  .mahjong.back .mj-face{ background:linear-gradient(135deg,#1c7a44,#0a5c30);
+    box-shadow:inset 0 0 0 2px rgba(255,255,255,.14); position:relative; }
+  .mahjong.back .mj-face::after{ content:"發"; color:rgba(255,255,255,.16); font-size:1em; font-weight:800; }
+
+  .mahjong.useful{ box-shadow:0 8px 14px rgba(0,0,0,.45), 0 0 14px rgba(245,215,110,.65); }
+  .mahjong.useful .mj-face{ box-shadow: inset 0 0 0 2px var(--gold), inset 0 3px 4px #fff, inset 0 -6px 7px #ecdca9; }
+  .mahjong.dim .mj-face{ color:#9aa4a0; filter:saturate(.5); }
+  .mahjong.miss .mj-face{ background:linear-gradient(#22322b,#182420); color:rgba(255,255,255,.28); box-shadow:inset 0 0 0 1px rgba(255,255,255,.12); }
+
+  /* human hand with 3D tilt */
+  #hand{display:flex; gap:5px; flex-wrap:wrap; justify-content:center; align-items:flex-end;
+    transform:perspective(1100px) rotateX(14deg); transform-origin:bottom center; padding-bottom:6px;}
+  #hand.can-discard .mahjong{cursor:pointer; transition:transform .1s, box-shadow .1s;}
+  #hand.can-discard .mahjong:hover{transform:translateY(-14px) scale(1.04); box-shadow:0 16px 18px rgba(0,0,0,.5);}
+
+  .mytarget{display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:center;
+    background:rgba(0,0,0,.3); padding:6px 12px; border-radius:12px; border:1px solid rgba(245,215,110,.4);}
+  .mytarget .lbl{font-size:13px; color:var(--gold); font-weight:700;}
+  .progline{display:flex; gap:3px;}
+  .gap{width:8px;}
+
+  #center .discardpool{display:flex; flex-wrap:wrap; gap:3px; max-width:94%; justify-content:center;
+    min-height:40px; align-content:flex-start;}
+  .mahjong.lastdiscard .mj-face{ outline:2px solid var(--gold); }
+  .mahjong.lastdiscard{ box-shadow:0 8px 14px rgba(0,0,0,.5), 0 0 14px var(--gold); }
+  #msg{min-height:24px; font-size:15px; color:var(--gold); text-align:center; font-weight:700;
+    text-shadow:0 1px 2px #000; padding:0 8px;}
+  #walllabel{font-size:13px; background:rgba(0,0,0,.4); padding:3px 12px; border-radius:12px;}
+
+  #actionbar{display:flex; gap:8px; justify-content:center; align-items:center; padding:8px;
+    background:rgba(0,0,0,.35); border-top:2px solid var(--gold); min-height:56px; flex-wrap:wrap;}
+  #actionbar .hint{color:#e6e6e6; font-size:14px;}
+
+  #overlay{position:fixed; inset:0; background:rgba(0,0,0,.72); display:none;
+    align-items:center; justify-content:center; z-index:50;}
+  #overlay.show{display:flex;}
+  .card{background:#123; border:2px solid var(--gold); border-radius:16px; padding:24px 30px;
+    max-width:600px; width:92%; text-align:center; box-shadow:0 10px 40px rgba(0,0,0,.6);}
+  .card h2{color:var(--gold); font-size:26px; margin-bottom:8px; letter-spacing:3px;}
+  .card .poem{font-size:26px; letter-spacing:6px; margin:16px 0 6px; color:#fff; line-height:1.8;}
+  .card .poemtiles{display:flex; gap:4px; flex-wrap:wrap; justify-content:center; margin:10px 0;}
+  .scoreboard{display:flex; gap:10px; justify-content:center; margin-top:14px; flex-wrap:wrap;}
+  .scoreboard .sc{background:rgba(255,255,255,.08); padding:6px 12px; border-radius:8px; font-size:14px;}
+  .scoreboard .sc.win{background:rgba(245,215,110,.2); border:1px solid var(--gold);}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>🀄 詩句麻雀</h1>
+    <span class="stat">第 <b id="handno">1</b> 局</span>
+    <span class="stat">牌牆餘 <b id="wallcount">0</b></span>
+    <span class="spacer"></span>
+    <button class="btn ghost" id="rulesBtn">玩法說明</button>
+    <button class="btn" id="newGameBtn">新遊戲</button>
+  </header>
+
+  <div id="table">
+    <div class="seat" id="top"><div class="plate"></div><div class="pdata"></div></div>
+    <div class="seat" id="left"><div class="plate"></div><div class="pdata"></div></div>
+    <div class="seat" id="center">
+      <div id="walllabel">棄牌池</div>
+      <div id="msg"></div>
+      <div class="discardpool" id="pool"></div>
+    </div>
+    <div class="seat" id="right"><div class="plate"></div><div class="pdata"></div></div>
+    <div class="seat" id="bottom">
+      <div class="mytarget" id="mytarget"></div>
+      <div id="hand" class="can-discard"></div>
+    </div>
+  </div>
+
+  <div id="actionbar"><span class="hint">按「新遊戲」開始</span></div>
+</div>
+
+<div id="overlay"><div class="card" id="card"></div></div>
+
+<script>
+/* ============================================================
+   詩句麻雀 — 湊成 14 字詩句先勝
+   玩家 0 = 你（下方）。1=下家(右) 2=對面 3=上家(左)，皆 AI。
+   每位玩家各持一句 14 字詩（七言兩句）。誰先把手上 14 隻牌
+   湊成自己那句詩（不論次序集齊），即勝。
+   ============================================================ */
+
+// 每句剛好 14 字（七言 + 七言）
+const SENTENCES = [
+  "兩個黃鸝鳴翠柳一行白鷺上青天",
+  "朝辭白帝彩雲間千里江陵一日還",
+  "兩岸猿聲啼不住輕舟已過萬重山",
+  "山重水複疑無路柳暗花明又一村",
+  "沉舟側畔千帆過病樹前頭萬木春",
+  "春風又綠江南岸明月何時照我還",
+  "商女不知亡國恨隔江猶唱後庭花",
+  "千門萬戶曈曈日總把新桃換舊符",
+  "無邊落木蕭蕭下不盡長江滾滾來",
+  "接天蓮葉無窮碧映日荷花別樣紅",
+].filter(s=>[...s].length===14);
+// 湊句用的雜牌（干擾牌）
+const JUNK = [..."風花雪月山水雲天地人心情夢日夜星海江河湖客愁思鄉酒詩書琴棋畫"];
+
+const delay = ms => new Promise(r=>setTimeout(r, ms));
+const SEAT_OF = {0:'bottom',1:'right',2:'top',3:'left'};
+const SEAT_LABEL = {0:'你',1:'下家(右)',2:'對面',3:'上家(左)'};
+
+let G = null;
+let pendingHuman = null;
+
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function chars(str){ return [...str]; }
+function countChars(list){ const m={}; for(const c of list) m[c]=(m[c]||0)+1; return m; }
+
+// ---- new game ----
+function newGame(keep){
+  const scores = (keep && G) ? G.scores : [0,0,0,0];
+  const handno = (keep && G) ? G.handno+1 : 1;
+  const pool = shuffle([...SENTENCES]);
+  const targets = pool.slice(0,4);
+  G = {
+    players:[0,1,2,3].map(i=>({ id:i, hand:[], target:targets[i], isAI:i!==0, discards:[] })),
+    wall:[], turn:0, needDraw:true, justDrew:false, lastDraw:null,
+    lastDiscard:null, ended:false, scores, handno,
+  };
+  buildWall();
+  deal();
+  render();
+  gameLoop();
+}
+
+function buildWall(){
+  const w=[];
+  // 每位玩家目標句的每個字，各放 2 份，確保可湊成
+  G.players.forEach(p=>{ for(const ch of chars(p.target)){ w.push(ch); w.push(ch); } });
+  // 加入雜牌供人打出
+  for(let i=0;i<50;i++){ w.push(JUNK[Math.floor(Math.random()*JUNK.length)]); }
+  shuffle(w);
+  G.wall=w;
+}
+
+function deal(){
+  for(let r=0;r<13;r++) for(let s=0;s<4;s++){ G.players[s].hand.push(G.wall.shift()); }
+  G.players.forEach(sortHand);
+}
+
+// 依目標句次序排列手牌，方便觀看
+function sortHand(p){
+  const order=new Map();
+  chars(p.target).forEach((c,i)=>{ if(!order.has(c)) order.set(c,i); });
+  p.hand.sort((a,b)=>{
+    const oa=order.has(a)?order.get(a):500+a.charCodeAt(0)%50;
+    const ob=order.has(b)?order.get(b):500+b.charCodeAt(0)%50;
+    if(oa!==ob) return oa-ob;
+    return a.localeCompare(b);
+  });
+}
+
+// 還差多少隻才湊成目標
+function missing(p){
+  const t=countChars(chars(p.target)), h=countChars(p.hand);
+  let miss=0; for(const c in t){ miss+=Math.max(0,t[c]-(h[c]||0)); }
+  return miss;
+}
+function filledCount(p){ return 14 - missing(p); }
+// 此字對該玩家是否仍有用（未集齊）
+function isUseful(p, ch){
+  const t=countChars(chars(p.target)), h=countChars(p.hand);
+  return (t[ch]||0) > (h[ch]||0);
+}
+function isWin(p){ return p.hand.length===14 && missing(p)===0; }
+
+// 選一隻要打出的牌：優先打非目標字，其次打多餘的字
+function chooseDiscard(p){
+  const t=countChars(chars(p.target));
+  const seen={}; let junk=null, excess=null;
+  for(const c of p.hand){
+    seen[c]=(seen[c]||0)+1;
+    const need=t[c]||0;
+    if(need===0) junk=c;
+    else if(seen[c]>need) excess=c;
+  }
+  return junk!=null ? junk : (excess!=null ? excess : p.hand[p.hand.length-1]);
+}
+
+// ---- main loop ----
+async function gameLoop(){
+  while(!G.ended){
+    const i=G.turn, p=G.players[i];
+    setActive(i);
+    if(G.needDraw){
+      const t=G.wall.shift();
+      if(t===undefined){ return endDraw(); }
+      p.hand.push(t); G.lastDraw=t; sortHand(p); G.justDrew=true;
+    } else { G.justDrew=false; }
+    updateWall(); render();
+
+    if(i===0){ await humanTurn(); } else { await delay(600); await aiTurn(i); }
+    if(G.ended) return;
+
+    const claim=await resolveClaims(i);
+    if(G.ended) return;
+    if(claim && claim.claimed){ G.turn=claim.player; G.needDraw=false; }
+    else { G.turn=(i+1)%4; G.needDraw=true; }
+  }
+}
+
+function humanTurn(){
+  return new Promise(resolve=>{
+    const p=G.players[0];
+    const canWin = isWin(p);
+    const actions=[];
+    if(canWin) actions.push({label:'🎉 完成詩句 · 食糊', cls:'', onclick:()=>{ enableHand(false); pendingHuman=null; clearActions(); declareWin(0,true); resolve(); }});
+    renderActions(actions, canWin ? '你已湊成整句詩！按食糊獲勝，或繼續打牌。' : '你的回合：點擊手牌打出一隻（發光=有用，暗色=可棄）');
+    pendingHuman={ resolve:(tile)=>{
+      const pos=p.hand.indexOf(tile); if(pos<0){ return; }
+      discardTile(p, tile, 0);
+      enableHand(false); pendingHuman=null; clearActions(); resolve();
+    }};
+    enableHand(true);
+  });
+}
+
+async function aiTurn(i){
+  const p=G.players[i];
+  if(isWin(p)){ declareWin(i,true); return; }
+  const d=chooseDiscard(p);
+  discardTile(p, d, i);
+  await delay(250);
+}
+
+function discardTile(p, tile, i){
+  const pos=p.hand.indexOf(tile); if(pos<0) return;
+  p.hand.splice(pos,1); p.discards.push(tile); sortHand(p);
+  G.lastDiscard={by:i, char:tile}; G.justDrew=false; render();
+}
+
+// ---- claims：其他玩家可「拿」棄牌（若有用），拿後須打出一隻 ----
+async function resolveClaims(discarder){
+  const {char}=G.lastDiscard;
+  const order=[1,2,3].map(k=>(discarder+k)%4);
+  for(const pi of order){
+    const p=G.players[pi];
+    if(!isUseful(p,char)) continue;
+    if(pi===0){
+      const yes=await humanClaim(char);
+      if(!yes) continue;
+    } else {
+      // AI 有用即拿（八成機率，保留變化）
+      if(Math.random()>0.85) continue;
+    }
+    p.hand.push(char); removeLastDiscard(); sortHand(p); G.lastDraw=char; render();
+    if(isWin(p)){ declareWin(pi,false); return {claimed:true, player:pi}; }
+    msg(`${SEAT_LABEL[pi]} 拿了「${char}」`);
+    return {claimed:true, player:pi}; // 該玩家回合，needDraw=false，須打出
+  }
+  return {claimed:false};
+}
+function removeLastDiscard(){
+  const {by,char}=G.lastDiscard; const d=G.players[by].discards;
+  if(d[d.length-1]===char) d.pop();
+  G.lastDiscard=null;
+}
+
+// ---- endings ----
+function declareWin(pi, selfDraw){
+  G.ended=true; setActive(-1);
+  const p=G.players[pi];
+  for(let k=0;k<4;k++){ if(k!==pi){ G.scores[k]-=1; G.scores[pi]+=1; } }
+  render();
+  showWinCard(pi, p, selfDraw);
+}
+function endDraw(){ G.ended=true; setActive(-1); showDrawCard(); }
+
+// ================= Rendering =================
+function tileEl(ch, size, cls=''){
+  const d=document.createElement('div');
+  d.className=`mahjong ${size} ${cls}`;
+  d.innerHTML=`<div class="mj-face">${ch}</div>`;
+  return d;
+}
+function backEl(size){
+  const d=document.createElement('div'); d.className=`mahjong ${size} back`;
+  d.innerHTML=`<div class="mj-face"></div>`; return d;
+}
+
+function render(){
+  document.getElementById('handno').textContent=G.handno;
+  updateWall();
+
+  // 你的目標句 + 進度
+  const p0=G.players[0];
+  renderMyTarget(p0);
+
+  // 你的手牌
+  const handEl=document.getElementById('hand'); handEl.innerHTML='';
+  p0.hand.forEach(t=>{
+    const cls = isUseful(p0,t) ? 'useful' : (countChars(chars(p0.target))[t] ? '' : 'dim');
+    const el=tileEl(t,'big',cls);
+    el.onclick=()=>{ if(pendingHuman){ pendingHuman.resolve(t); } };
+    handEl.appendChild(el);
+  });
+
+  [1,2,3].forEach(renderSeat);
+  updatePlates();
+  renderPool();
+}
+
+function renderMyTarget(p){
+  const box=document.getElementById('mytarget'); box.innerHTML='';
+  const lbl=document.createElement('span'); lbl.className='lbl'; lbl.textContent='你的詩句：'; box.appendChild(lbl);
+  const avail={...countChars(p.hand)};
+  const line=document.createElement('div'); line.className='progline';
+  chars(p.target).forEach((c,idx)=>{
+    if(idx===7){ const g=document.createElement('div'); g.className='gap'; line.appendChild(g); }
+    let have=false;
+    if(avail[c]>0){ avail[c]--; have=true; }
+    line.appendChild(tileEl(c,'tiny', have?'':'miss'));
+  });
+  box.appendChild(line);
+  const cnt=document.createElement('span'); cnt.className='lbl'; cnt.textContent=`已湊 ${filledCount(p)}/14 · 分數 ${G.scores[0]}`; box.appendChild(cnt);
+}
+
+function renderSeat(i){
+  const seat=document.getElementById(SEAT_OF[i]); const p=G.players[i];
+  const pdata=seat.querySelector('.pdata'); pdata.innerHTML='';
+  const backs=document.createElement('div');
+  backs.style.display='flex'; backs.style.gap='2px'; backs.style.flexWrap='wrap';
+  backs.style.justifyContent='center'; backs.style.maxWidth=(i===2?'520px':'130px');
+  for(let k=0;k<p.hand.length;k++) backs.appendChild(backEl('tiny'));
+  pdata.appendChild(backs);
+}
+
+function renderPool(){
+  const pool=document.getElementById('pool'); pool.innerHTML='';
+  G.players.forEach(p=>{
+    p.discards.forEach((t,idx)=>{
+      const isLast = G.lastDiscard && G.lastDiscard.by===p.id && idx===p.discards.length-1;
+      pool.appendChild(tileEl(t,'xs', isLast?'lastdiscard':''));
+    });
+  });
+}
+
+function updatePlates(){
+  [0,1,2,3].forEach(i=>{
+    const plate=document.getElementById(SEAT_OF[i]).querySelector('.plate');
+    if(!plate) return; // 你（下方）沒有 plate，資訊顯示在詩句列
+    const p=G.players[i];
+    plate.innerHTML=`<div class="who">${SEAT_LABEL[i]}</div>
+      <div class="prog">已湊 ${filledCount(p)}/14</div>
+      <div class="prog">分數 ${G.scores[i]}</div>`;
+  });
+}
+function setActive(i){ [0,1,2,3].forEach(k=>document.getElementById(SEAT_OF[k]).classList.toggle('active', k===i)); }
+function updateWall(){ document.getElementById('wallcount').textContent = G ? G.wall.length : 0; }
+function msg(t){ document.getElementById('msg').textContent=t; }
+
+// ---- action bar ----
+function renderActions(buttons, hint){
+  const bar=document.getElementById('actionbar'); bar.innerHTML='';
+  if(hint){ const h=document.createElement('span'); h.className='hint'; h.textContent=hint; bar.appendChild(h); }
+  buttons.forEach(b=>{ const btn=document.createElement('button'); btn.className='btn '+(b.cls||''); btn.textContent=b.label; btn.onclick=b.onclick; bar.appendChild(btn); });
+}
+function clearActions(){ document.getElementById('actionbar').innerHTML='<span class="hint">等待其他玩家…</span>'; }
+function enableHand(on){ document.getElementById('hand').classList.toggle('can-discard', on); }
+
+function humanClaim(char){
+  return new Promise(resolve=>{
+    msg(`${SEAT_LABEL[G.lastDiscard.by]} 打出「${char}」— 你需要這隻牌`);
+    renderActions([
+      {label:`拿「${char}」`, cls:'', onclick:()=>{ clearActions(); resolve(true); }},
+      {label:'過', cls:'ghost', onclick:()=>{ clearActions(); resolve(false); }},
+    ], '你可以：');
+  });
+}
+
+// ================= Overlay =================
+function showWinCard(pi, p, selfDraw){
+  const card=document.getElementById('card');
+  const s=chars(p.target);
+  const line1=s.slice(0,7).join(''), line2=s.slice(7).join('');
+  let tiles='<div class="poemtiles">';
+  s.forEach((c,idx)=>{ if(idx===7) tiles+='<div style="width:10px"></div>'; tiles+=`<div class="mahjong sm"><div class="mj-face">${c}</div></div>`; });
+  tiles+='</div>';
+  const who = pi===0?'你':SEAT_LABEL[pi];
+  const way = selfDraw ? '自行湊成' : `拿棄牌湊成`;
+  const sb=G.scores.map((sc,i)=>`<div class="sc ${i===pi?'win':''}">${SEAT_LABEL[i]}<br><b>${sc}</b></div>`).join('');
+  card.innerHTML=`<h2>🎉 ${who} 食糊！</h2>
+    <div>${way}整句詩句</div>
+    ${tiles}
+    <div class="poem">${line1}<br>${line2}</div>
+    <div class="scoreboard">${sb}</div>
+    <div style="margin-top:16px"><button class="btn" onclick="closeOverlay(true)">下一局</button></div>`;
+  openOverlay();
+}
+function showDrawCard(){
+  const card=document.getElementById('card');
+  const sb=G.scores.map((sc,i)=>`<div class="sc">${SEAT_LABEL[i]}<br><b>${sc}</b></div>`).join('');
+  card.innerHTML=`<h2>流局</h2><div>牌牆已盡，無人湊成詩句</div>
+    <div class="scoreboard">${sb}</div>
+    <div style="margin-top:16px"><button class="btn" onclick="closeOverlay(true)">下一局</button></div>`;
+  openOverlay();
+}
+function openOverlay(){ document.getElementById('overlay').classList.add('show'); }
+function closeOverlay(next){ document.getElementById('overlay').classList.remove('show'); if(next) newGame(true); }
+
+function showRules(){
+  const card=document.getElementById('card');
+  card.innerHTML=`<h2>玩法說明</h2>
+  <div style="text-align:left; font-size:14px; line-height:1.8">
+    <b>目標：</b>每位玩家會分到一句 <b>14 字詩句</b>（七言兩句）。誰先把手上 14 隻麻雀牌
+    湊成自己那整句詩（集齊所有字，不論次序），即獲勝。<br>
+    <b>你的詩句</b>顯示在手牌上方：發光/清晰的牌代表已湊到，暗格代表仍欠。<br>
+    <b>操作：</b>輪到你會自動摸一隻牌，然後<b>點擊手牌</b>打出一隻。發光的牌對你有用，
+    暗色的牌可安心打出。<br>
+    <b>拿牌：</b>別人打出的牌若正好是你欠的字，下方會出現「拿」按鈕，可搶過來（拿後須打出一隻）。<br>
+    <b>勝負：</b>湊齊 14 字即食糊，勝者 +1、其餘各 −1 分。牌牆用盡則流局。
+  </div>
+  <div style="margin-top:16px"><button class="btn" onclick="closeOverlay(false)">明白</button></div>`;
+  openOverlay();
+}
+
+document.getElementById('newGameBtn').onclick=()=>{ document.getElementById('overlay').classList.remove('show'); newGame(false); };
+document.getElementById('rulesBtn').onclick=showRules;
+
+newGame(false);
+</script>
+</body>
+</html>
